@@ -139,9 +139,6 @@ static NSColor *steel(void) {
 @end
 
 
-@implementation HintLabel
-- (NSView *)hitTest:(NSPoint)point { (void)point; return nil; }
-@end
 
 /* ---------- text views that copy with care ---------- */
 
@@ -235,8 +232,8 @@ static void quiet(NSTextView *view) {
 /* ---------- a seed or key field with an eye button ---------- */
 
 @interface SecretField : NSView
-@property(nonatomic, strong) NSSecureTextField *hidden;
-@property(nonatomic, strong) NSTextField *shown;
+@property(nonatomic, strong) NSSecureTextField *secure;
+@property(nonatomic, strong) NSTextField *plain;
 @property(nonatomic, strong) NSButton *eye;
 @property(nonatomic, copy) NSString *text;
 @property(nonatomic, readonly) NSTextField *active;
@@ -247,9 +244,9 @@ static void quiet(NSTextView *view) {
 - (instancetype)initWithPlaceholder:(NSString *)placeholder label:(NSString *)label {
     if ((self = [super initWithFrame:NSZeroRect])) {
         self.translatesAutoresizingMaskIntoConstraints = NO;
-        _hidden = [[NSSecureTextField alloc] initWithFrame:NSZeroRect];
-        _shown = [[NSTextField alloc] initWithFrame:NSZeroRect];
-        for (NSTextField *f in @[_hidden, _shown]) {
+        _secure = [[NSSecureTextField alloc] initWithFrame:NSZeroRect];
+        _plain = [[NSTextField alloc] initWithFrame:NSZeroRect];
+        for (NSTextField *f in @[_secure, _plain]) {
             f.placeholderString = placeholder;
             f.translatesAutoresizingMaskIntoConstraints = NO;
             f.font = [NSFont systemFontOfSize:14];
@@ -265,7 +262,7 @@ static void quiet(NSTextView *view) {
                 [f.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
             ]];
         }
-        _shown.hidden = YES;
+        _plain.hidden = YES;
         _eye = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"eye"
                                                     accessibilityDescription:@"Show"]
                                   target:self action:@selector(toggle:)];
@@ -274,8 +271,8 @@ static void quiet(NSTextView *view) {
         _eye.toolTip = @"Show";
         [self addSubview:_eye];
         [NSLayoutConstraint activateConstraints:@[
-            [_hidden.trailingAnchor constraintEqualToAnchor:_eye.leadingAnchor constant:-6],
-            [_shown.trailingAnchor constraintEqualToAnchor:_eye.leadingAnchor constant:-6],
+            [_secure.trailingAnchor constraintEqualToAnchor:_eye.leadingAnchor constant:-6],
+            [_plain.trailingAnchor constraintEqualToAnchor:_eye.leadingAnchor constant:-6],
             [_eye.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
             [_eye.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
             [_eye.widthAnchor constraintEqualToConstant:24],
@@ -284,19 +281,19 @@ static void quiet(NSTextView *view) {
     return self;
 }
 
-- (NSTextField *)active { return self.shown.hidden ? self.hidden : self.shown; }
+- (NSTextField *)active { return self.plain.hidden ? self.secure : self.plain; }
 
 - (NSString *)text { return self.active.stringValue; }
 
 - (void)setText:(NSString *)text {
-    self.hidden.stringValue = text;
-    self.shown.stringValue = self.shown.hidden ? @"" : text;
+    self.secure.stringValue = text;
+    self.plain.stringValue = self.plain.hidden ? @"" : text;
 }
 
 - (void)toggle:(id)sender {
     (void)sender;
-    BOOL show = self.shown.hidden;
-    NSTextField *from = self.active, *to = show ? self.shown : self.hidden;
+    BOOL show = self.plain.hidden;
+    NSTextField *from = self.active, *to = show ? self.plain : self.secure;
     BOOL focused = from.currentEditor != nil;
     to.stringValue = from.stringValue;
     from.stringValue = @"";                 // only one field holds the text
@@ -309,8 +306,8 @@ static void quiet(NSTextView *view) {
 }
 
 - (void)setEnabled:(BOOL)enabled {
-    self.hidden.enabled = enabled;
-    self.shown.enabled = enabled;
+    self.secure.enabled = enabled;
+    self.plain.enabled = enabled;
     self.eye.enabled = enabled;
 }
 
@@ -548,8 +545,8 @@ typedef enum { NOTE, GOOD, BAD } Tone;
 
 - (void)controlTextDidChange:(NSNotification *)note {
     NSTextField *f = note.object;
-    if (f == self.seed.hidden || f == self.seed.shown) self.seedLabel.textColor = NSColor.labelColor;
-    if (f == self.key.hidden || f == self.key.shown) self.keyLabel.textColor = NSColor.labelColor;
+    if (f == self.seed.secure || f == self.seed.plain) self.seedLabel.textColor = NSColor.labelColor;
+    if (f == self.key.secure || f == self.key.plain) self.keyLabel.textColor = NSColor.labelColor;
 }
 
 - (void)setBusy:(BOOL)on {
@@ -611,7 +608,7 @@ typedef enum { NOTE, GOOD, BAD } Tone;
 // the care above. (A hidden one keeps macOS's own password editor.)
 - (id)windowWillReturnFieldEditor:(NSWindow *)window toObject:(id)client {
     (void)window;
-    if (client == self.seed.shown || client == self.key.shown) {
+    if (client == self.seed.plain || client == self.key.plain) {
         if (!self.fieldEditor) {
             self.fieldEditor = [[GuardedTextView alloc] initWithFrame:NSZeroRect];
             self.fieldEditor.fieldEditor = YES;
@@ -1031,7 +1028,7 @@ static NSTextField *wrapping(NSString *text, CGFloat size) {
     self.keyLabel = label(@"Key");
     self.seed = [[SecretField alloc] initWithPlaceholder:@"A whole number" label:@"Seed"];
     self.key = [[SecretField alloc] initWithPlaceholder:@"Like 987.1.242" label:@"Key"];
-    for (NSTextField *f in @[self.seed.hidden, self.seed.shown, self.key.hidden, self.key.shown]) f.delegate = self;
+    for (NSTextField *f in @[self.seed.secure, self.seed.plain, self.key.secure, self.key.plain]) f.delegate = self;
     NSGridView *grid = [NSGridView gridViewWithViews:@[@[self.seedLabel, self.seed], @[self.keyLabel, self.key]]];
     grid.rowSpacing = 8;
     grid.columnSpacing = 12;
