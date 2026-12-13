@@ -1,0 +1,2 @@
+// The icon Windows shows for yabgu.exe (build.sh adds it on Windows).
+1 ICON "yabgu.ico"

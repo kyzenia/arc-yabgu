@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yabgu</string>
+    <string name="no_file">No file chosen</string>
+    <string name="no_file_info">Choose the file to encrypt or decrypt</string>
+    <string name="choose_file">Choose file</string>
+    <string name="choose_another">Choose another file</string>
+    <string name="seed">Seed</string>
+    <string name="seed_placeholder">A whole number</string>
+    <string name="key">Key</string>
+    <string name="key_placeholder">Like 987.1.242</string>
+    <string name="encrypt">Encrypt</string>
+    <string name="decrypt">Decrypt</string>
+    <string name="cancel">Cancel</string>
+    <string name="note">You choose where the new file goes. Once it\'s safely saved, Yabgu deletes the original.</string>
+
+    <string name="stretching">Stretching your seed and key…</string>
+    <string name="encrypting">Encrypting… %1$d%%</string>
+    <string name="decrypting">Decrypting… %1$d%%</string>
+    <string name="cancelling">Cancelling…</string>
+    <string name="still_working">Yabgu is still working. Tap Cancel to stop it.</string>
+
+    <string name="done_encrypt">Encrypted and saved as “%1$s”; the original was deleted.</string>
+    <string name="done_decrypt">Decrypted and saved as “%1$s”; “%2$s” was deleted. If it\'s garbage, the seed or key was wrong: encrypt it with the same ones to get the encrypted file back.</string>
+    <string name="done_kept">%1$s and saved as “%2$s”, but Yabgu couldn\'t delete the original “%3$s”. Please delete it yourself.</string>
+    <string name="done_kept_copy">%1$s and saved as “%2$s”. The original “%3$s” was kept, because the new file\'s storage may still be uploading it. Delete the original once the new file is safe.</string>
+    <string name="verb_encrypted">Encrypted</string>
+    <string name="verb_decrypted">Decrypted</string>
+    <string name="cancelled">Cancelled. Nothing was changed.</string>
+
+    <string name="choose_first">Choose a file first.</string>
+    <string name="error_seed">A whole number of up to 4,000 digits, with an optional minus sign</string>
+    <string name="error_key">Numbers with single dots between them, like 987.1.242 (up to 256 numbers of up to 18 digits)</string>
+    <string name="error_not_yabgu">Only files whose names end with “.yabgu” can be decrypted.</string>
+    <string name="error_open">Couldn\'t open “%1$s”. Nothing was changed.</string>
+    <string name="error_read">Couldn\'t read “%1$s” (%2$s). Nothing was changed.</string>
+    <string name="error_write">Couldn\'t write the new file (%1$s). It was removed, and “%2$s” was left as it was.</string>
+    <string name="error_memory">Not enough free memory. Yabgu needs about 350 MB. Close some apps and try again.</string>
+    <string name="error_kdf">Argon2id failed, so nothing was changed. Try again.</string>
+    <string name="error_lost">Yabgu was closed while you chose where to save, so nothing was done. Please try again.</string>
+    <string name="error_internal">Something went wrong: %1$s. Nothing was changed.</string>
+</resources>

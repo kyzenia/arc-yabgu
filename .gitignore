@@ -1,3 +1,7 @@
 .vscode
-yabgu
+# build output (leading slash: only at the top, so android/.../yabgu/ stays in)
+/yabgu
+/yabgu-linux-x86_64
+/build/
+/dist/
 *.exe

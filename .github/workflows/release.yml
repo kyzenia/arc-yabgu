@@ -1,5 +1,9 @@
 name: release
 
+# Push a tag like v3.0 to build everything and attach it to a release:
+#   yabgu-linux-x86_64          the window app for Linux (needs GTK 4)
+#   yabgu-windows-x86_64.zip    the window app for Windows, with GTK bundled
+#   yabgu-android.apk           the Android app (only if the signing key secrets are set)
 on:
   push:
     tags: ['v*']
@@ -8,57 +12,175 @@ permissions:
   contents: write
   id-token: write
   attestations: write
+  artifact-metadata: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: linux-x86_64
-            out: yabgu-linux-x86_64
-            cc: gcc
-            flags: -O2 -s -static -Wall -Wextra
-          - os: windows-latest
-            target: windows-x86_64
-            out: yabgu-windows-x86_64.exe
-            cc: gcc
-            flags: -O2 -s -Wall -Wextra
-
-    runs-on: ${{ matrix.os }}
+  test:
+    runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install Argon2 for the Python test model
+        run: pip install argon2-cffi
+
+      - name: Run the tests
+        # The test script builds its own test programs around the engine (most
+        # with a tiny Argon2 setting, so it runs fast) and checks them against
+        # the Python model of the format.
+        run: bash tests/run_tests.sh
+
+  linux:
+    needs: test
+    # Built on the oldest supported Ubuntu, so it runs on newer systems too.
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install GTK 4
+        run: |
+          # Yabgu needs nothing from Microsoft's package server, and when that
+          # server is down "apt-get update" fails the whole job, so drop it.
+          for f in /etc/apt/sources.list.d/*; do
+            if grep -q packages.microsoft.com "$f"; then sudo rm -f "$f"; fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y gcc pkg-config libgtk-4-dev
 
       - name: Build
-        shell: bash
-        run: ${{ matrix.cc }} ${{ matrix.flags }} -o "${{ matrix.out }}" yabgu.c
+        run: OUT=yabgu-linux-x86_64 sh build.sh
 
       - name: Generate artifact attestation
         uses: actions/attest@v4
         with:
-          subject-path: ${{ matrix.out }}
+          subject-path: yabgu-linux-x86_64
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.out }}
-          path: ${{ matrix.out }}
+          name: yabgu-linux-x86_64
+          path: yabgu-linux-x86_64
+          if-no-files-found: error
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: zip
+          pacboy: gcc:p gtk4:p pkgconf:p
+
+      - name: Build
+        run: sh build.sh
+
+      - name: Make the zip (yabgu.exe, GTK and its licenses)
+        run: sh package-windows.sh
+
+      - name: Generate artifact attestation
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/yabgu-windows-x86_64.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: yabgu-windows-x86_64.zip
+          path: dist/yabgu-windows-x86_64.zip
+          if-no-files-found: error
+
+  # Builds the release APK, signs it with the key in the repo secrets
+  # YABGU_KEYSTORE (the .p12 file, base64) and YABGU_KEYSTORE_PASSWORD, and
+  # uploads yabgu-android.apk. Bilge's key works too (one key for both apps
+  # is fine); the keystore must hold just that one key. Without the secrets
+  # it only warns, and the release goes out without the app.
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      YABGU_KEYSTORE: ${{ secrets.YABGU_KEYSTORE }}
+      YABGU_KEYSTORE_PASSWORD: ${{ secrets.YABGU_KEYSTORE_PASSWORD }}
+
+    steps:
+      - name: Check for the signing key
+        id: key
+        run: |
+          if [ -n "$YABGU_KEYSTORE" ] && [ -n "$YABGU_KEYSTORE_PASSWORD" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No YABGU_KEYSTORE / YABGU_KEYSTORE_PASSWORD secrets, so this release has no Android app."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.ok == 'true'
+
+      - uses: actions/setup-java@v6
+        if: steps.key.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install the Android build tools
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+
+      - name: Build
+        if: steps.key.outputs.ok == 'true'
+        working-directory: android
+        run: sh ./gradlew --no-daemon assembleRelease
+
+      - name: Sign
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          echo "$YABGU_KEYSTORE" | base64 -d > "$RUNNER_TEMP/yabgu.p12"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/yabgu.p12" \
+            --ks-pass env:YABGU_KEYSTORE_PASSWORD \
+            --out yabgu-android.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+          rm -f "$RUNNER_TEMP/yabgu.p12"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs yabgu-android.apk
+
+      - name: Generate artifact attestation
+        if: steps.key.outputs.ok == 'true'
+        uses: actions/attest@v4
+        with:
+          subject-path: yabgu-android.apk
+
+      - name: Upload build artifact
+        if: steps.key.outputs.ok == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: yabgu-android.apk
+          path: yabgu-android.apk
           if-no-files-found: error
 
   release:
-    needs: build
+    needs: [linux, windows, android]
     runs-on: ubuntu-latest
 
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
       - name: Attach to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/*
