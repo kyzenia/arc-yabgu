@@ -1,6 +1,6 @@
 # Yabgu: Custom File Encryption Tool
 
-A small app that encrypts and decrypts files with a seed and a key, on Linux, Windows and Android. At its heart is a pen-and-paper idea: shuffle the 256 byte values into tables, and let the key pick the table for each byte. Version 3 keeps that idea and wraps it in modern protection. Written in C.
+A small app that encrypts and decrypts files with a seed and a key, on Linux, Windows, macOS and Android. At its heart is a pen-and-paper idea: shuffle the 256 byte values into tables, and let the key pick the table for each byte. Version 3 keeps that idea and wraps it in modern protection. Written in C.
 
 > [!WARNING]
 > **Yabgu is a hobby cipher.** It hasn't been reviewed by cryptographers, so don't rely on it for anything your safety depends on. See [Security](#security) for details.
@@ -21,9 +21,22 @@ Everything is on this repository's [Releases](https://github.com/kyzenia/arc-yab
 
 - **Windows (10 or 11):** `yabgu-windows-x86_64.exe`. It's a single file: save it anywhere and run it. Nothing gets installed and it needs no other files. Windows may show a SmartScreen or antivirus warning, because the program is unsigned and it encrypts and deletes files: choose "More info", then "Run anyway".
 - **Linux:** `yabgu-linux-x86_64`. It needs GTK 4, which most desktops already have (otherwise: `sudo apt install libgtk-4-1` or `sudo dnf install gtk4`). Make it executable with `chmod +x yabgu-linux-x86_64`, then run it. It was built on Ubuntu 24.04, so on older systems, build it from source instead.
+- **macOS:** `yabgu-macos.zip`. Open it to get `Yabgu.app`, and move that to your Applications folder. It runs on macOS 11 (Big Sur) or newer, on Apple silicon and Intel Macs. See [Opening Yabgu on a Mac](#opening-yabgu-on-a-mac) below: macOS asks you to allow it once.
 - **Android:** `yabgu-android.apk`. See [android/README.md](android/README.md).
 
 Every file is built from this source by GitHub Actions, with an attestation you can check: `gh attestation verify <file> --repo kyzenia/arc-yabgu`.
+
+### Opening Yabgu on a Mac
+
+Yabgu isn't signed with a paid Apple developer account, so the first time you open it, macOS says it can't check it for malware. To open it anyway, once:
+
+1. Double-click `Yabgu.app`. When macOS says it can't verify Yabgu, click **Done** (not "Move to Trash").
+2. Open **System Settings** > **Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the line about Yabgu. (The button is there for about an hour after step 1.)
+3. Enter your Mac's password and click **Open**.
+
+From then on Yabgu opens like any other app. A new version needs the same steps again. If you'd rather check what you're running, build it yourself (below): an app you build on your own Mac opens without these steps.
+
+The first time Yabgu works on a file in your Desktop, Documents or Downloads folder (or on an external or network drive), macOS asks whether Yabgu may use that folder. It needs to, because it saves the new file next to the original and then deletes the original.
 
 ## Build from source
 
@@ -51,9 +64,15 @@ sudo apt install gcc-mingw-w64-x86-64
 CC=x86_64-w64-mingw32-gcc sh build.sh
 ```
 
+On a Mac you only need Apple's command line tools (`xcode-select --install`), not GTK:
+
+```sh
+sh build-mac.sh                 # makes build/Yabgu.app and dist/yabgu-macos.zip
+```
+
 ## Usage
 
-1. Drop a file on the window, or press **Choose File**. You can also start Yabgu with a file's path, like `./yabgu-linux-x86_64 notes.txt`, or on Windows drop a file onto the .exe.
+1. Drop a file on the window, or press **Choose File**. You can also start Yabgu with a file's path, like `./yabgu-linux-x86_64 notes.txt`, or on Windows drop a file onto the .exe. On a Mac you can also drop a file on Yabgu in the Dock, or right-click it in the Finder and choose **Open With** > **Yabgu**.
 2. Enter your seed and key:
    - **The seed** is a whole number of any length, up to 4000 digits, optionally with a minus sign. Every digit counts, leading zeros too, so `0007` and `7` are different seeds.
    - **The key** is numbers separated by dots, like `987.1.242.43.67`: up to 256 numbers of up to 18 digits each. Each number picks a table, so `2026` is a single table and `2.0.2.6` is four. Here leading zeros don't count, so `07` is the same as `7`.
@@ -69,14 +88,14 @@ On Android you choose where the new file goes; see [android/README.md](android/R
 - Encrypting `name` creates `name.yabgu`.
 - Decrypting only accepts files ending in `.yabgu`, and removes that suffix for the output name.
 - Any file type and any size works. Yabgu reads the file a few MB at a time, so it needs about 350 MB of memory whatever the file's size.
-- On Linux, new files are readable only by you.
+- On Linux and macOS, new files are readable only by you. On a Mac, `.yabgu` files show Yabgu's icon in the Finder, and the new file is flushed all the way to the disk (`F_FULLFSYNC`) before the original is deleted.
 - You can encrypt a file several times, with different seeds and keys (`name.yabgu.yabgu` and so on), then decrypt in reverse order.
-- Linux, Windows and Android all give the same encrypted file, so you can encrypt on one and decrypt on another.
+- Linux, Windows, macOS and Android all give the same encrypted file, so you can encrypt on one and decrypt on another.
 
 ### Privacy
 
 - Yabgu never uses the internet and never saves your seed or key. It has no saved settings.
-- The seed and key fields hide what you type (the eye button shows it), and hidden text can't be copied out of them. A seed or key you copy after showing it is removed from the clipboard after 30 seconds, and when you close Yabgu, unless you have copied something else since.
+- The seed and key fields hide what you type (the eye button shows it), and hidden text can't be copied out of them. A seed or key you copy after showing it is removed from the clipboard after 30 seconds, and when you close Yabgu, unless you have copied something else since. On a Mac it also stays on that Mac (no Universal Clipboard) and carries the "concealed" and "transient" marks that many Mac clipboard managers (Maccy, for one) use to skip passwords.
 - Yabgu wipes its own copies of the seed, the key, everything made from them and the pieces of your file it held from memory after every run.
 
 ## How it works
@@ -122,10 +141,11 @@ bash tests/run_tests.sh
 - `yabgu_core.c`, `yabgu_core.h`: the engine (everything except the window), shared by every version.
 - `yabgu_gui.c`: the window on Linux, made with GTK 4.
 - `yabgu_win.c`, `yabgu_win.rc`, `yabgu_win.manifest`: the window on Windows, made with Windows' own controls, so Yabgu for Windows is a single .exe.
+- `yabgu_mac.m`: the window on macOS, made with AppKit (Objective-C). `build-mac.sh` builds `Yabgu.app`.
 - `icons/`: the app icon (the same Y as the Android app) and `make_icons.py`, which draws it.
 - `android/`: the Android app.
 - `argon2/`: the Argon2 and BLAKE2b reference code.
-- `tests/`: the tests.
+- `tests/`: the tests. `.github/workflows/macos.yml` also runs them on a Mac, and has the Mac app encrypt and decrypt a file and check it against `tests/reference.py`.
 
 ## Credits
 

@@ -147,7 +147,18 @@ static int isRegularFile(FILE *f) {
     return fstat(fileno(f), &st) == 0 && S_ISREG(st.st_mode);
 }
 
+#ifdef __APPLE__
+// On macOS, fsync() only hands the data to the drive, which may still hold it
+// in its own cache when the power goes. F_FULLFSYNC makes the drive write it
+// out; where a disk can't do that (some network or USB drives), fsync() is
+// the best there is.
+static int syncFile(FILE *f) {
+    int fd = fileno(f);
+    return fcntl(fd, F_FULLFSYNC) == 0 ? 0 : fsync(fd);
+}
+#else
 #define syncFile(f) fsync(fileno(f))
+#endif
 #define seekFile(f, pos, whence) fseeko((f), (off_t)(pos), (whence))
 #define tellFile(f) ((long long)ftello(f))
 #endif

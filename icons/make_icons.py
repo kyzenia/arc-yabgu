@@ -67,6 +67,15 @@ def icon(size):
     return img.resize((size, size), Image.LANCZOS)
 
 
+def mac_icon(size):
+    """macOS draws app icons smaller than their canvas (824 of 1024), so the
+    square gets the same margin as other Mac apps' icons."""
+    inner = round(size * 824 / 1024)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.paste(icon(inner), ((size - inner) // 2, (size - inner) // 2))
+    return canvas
+
+
 images = {s: icon(s) for s in SIZES}
 for s, img in images.items():
     img.save(os.path.join(HERE, "yabgu-%d.png" % s))
@@ -76,4 +85,6 @@ with open(os.path.join(HERE, "yabgu.svg"), "w") as f:
     f.write('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 72 72">\n'
             '<rect width="72" height="72" rx="%d" fill="#000000"/>\n'
             '<path fill="#FFFFFF" fill-rule="evenodd" d="%s"/>\n</svg>\n' % (RADIUS, Y))
-print("made", ", ".join("yabgu-%d.png" % s for s in SIZES), "yabgu.ico and yabgu.svg")
+mac = [mac_icon(s) for s in (16, 32, 64, 128, 256, 512, 1024)]
+mac[-1].save(os.path.join(HERE, "yabgu.icns"), append_images=mac[:-1])
+print("made", ", ".join("yabgu-%d.png" % s for s in SIZES), "yabgu.ico, yabgu.svg and yabgu.icns")

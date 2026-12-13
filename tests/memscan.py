@@ -27,7 +27,7 @@ try:
             continue
         for name, s in (('seed', seed), ('key', key)):
             if s.encode() in data: found.append(name + ' in ' + line)
-except PermissionError:
+except (PermissionError, FileNotFoundError):   # no /proc (macOS) or not allowed
     p.stdin.write(b"\n"); p.stdin.close(); p.wait(); sys.exit(2)
 p.stdin.write(b"\n"); p.stdin.close(); p.wait()
 print('\n'.join(found) if found else 'nothing found')
