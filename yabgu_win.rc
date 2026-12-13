@@ -1,0 +1,38 @@
+// What goes inside yabgu.exe besides the code: the icon, the manifest and
+// the version details Windows shows in the file's properties. build.sh sets
+// YABGU_RC_VERSION and YABGU_RC_VERSION_STR from YABGU_VERSION in yabgu_core.h.
+#include <winver.h>
+
+#ifndef YABGU_RC_VERSION
+#define YABGU_RC_VERSION 0,0,0,0
+#define YABGU_RC_VERSION_STR "dev"
+#endif
+
+1 ICON "icons/yabgu.ico"
+1 24 "yabgu_win.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION YABGU_RC_VERSION
+PRODUCTVERSION YABGU_RC_VERSION
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "kyzenia"
+            VALUE "FileDescription", "Yabgu"
+            VALUE "FileVersion", YABGU_RC_VERSION_STR
+            VALUE "InternalName", "yabgu"
+            VALUE "LegalCopyright", "Copyright (c) 2026 kyzenia. MIT License."
+            VALUE "OriginalFilename", "yabgu.exe"
+            VALUE "ProductName", "Yabgu"
+            VALUE "ProductVersion", YABGU_RC_VERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

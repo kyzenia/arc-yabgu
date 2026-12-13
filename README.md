@@ -19,7 +19,7 @@ A small app that encrypts and decrypts files with a seed and a key, on Linux, Wi
 
 Everything is on this repository's [Releases](https://github.com/kyzenia/arc-yabgu/releases) page.
 
-- **Windows:** `yabgu-windows-x86_64.zip`. Unzip it anywhere and run `yabgu.exe` in the `Yabgu` folder. Nothing gets installed. Windows may show a SmartScreen or antivirus warning, because the program is unsigned and it encrypts and deletes files: choose "More info", then "Run anyway".
+- **Windows (10 or 11):** `yabgu-windows-x86_64.exe`. It's a single file: save it anywhere and run it. Nothing gets installed and it needs no other files. Windows may show a SmartScreen or antivirus warning, because the program is unsigned and it encrypts and deletes files: choose "More info", then "Run anyway".
 - **Linux:** `yabgu-linux-x86_64`. It needs GTK 4, which most desktops already have (otherwise: `sudo apt install libgtk-4-1` or `sudo dnf install gtk4`). Make it executable with `chmod +x yabgu-linux-x86_64`, then run it. It was built on Ubuntu 24.04, so on older systems, build it from source instead.
 - **Android:** `yabgu-android.apk`. See [android/README.md](android/README.md).
 
@@ -27,7 +27,7 @@ Every file is built from this source by GitHub Actions, with an attestation you 
 
 ## Build from source
 
-You need a C compiler and GTK 4. The Argon2 and BLAKE2b code Yabgu uses is included in `argon2/`.
+On Linux you need a C compiler and GTK 4; on Windows, only a C compiler. The Argon2 and BLAKE2b code Yabgu uses is included in `argon2/`.
 
 ```sh
 # Linux (Debian, Ubuntu)
@@ -39,17 +39,21 @@ sudo dnf install gcc pkgconf gtk4-devel
 sh build.sh
 ```
 
-On Windows, install [MSYS2](https://www.msys2.org) and use its "MSYS2 UCRT64" shell:
+On Windows, install [MSYS2](https://www.msys2.org) and use its "MSYS2 UCRT64" shell. Or build the Windows version on Linux with MinGW-w64, as the release does:
 
 ```sh
-pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-pkgconf zip
-sh build.sh                     # makes yabgu.exe
-sh package-windows.sh           # makes dist/Yabgu, a folder that runs on any Windows PC
+# Windows, in the MSYS2 UCRT64 shell
+pacman -S mingw-w64-ucrt-x86_64-gcc
+sh build.sh                     # makes yabgu.exe, a single file that runs on its own
+
+# Linux (Debian, Ubuntu), for Windows
+sudo apt install gcc-mingw-w64-x86-64
+CC=x86_64-w64-mingw32-gcc sh build.sh
 ```
 
 ## Usage
 
-1. Drop a file on the window, or press **Choose File**. You can also start Yabgu with a file's path, like `./yabgu-linux-x86_64 notes.txt`.
+1. Drop a file on the window, or press **Choose File**. You can also start Yabgu with a file's path, like `./yabgu-linux-x86_64 notes.txt`, or on Windows drop a file onto the .exe.
 2. Enter your seed and key:
    - **The seed** is a whole number of any length, up to 4000 digits, optionally with a minus sign. Every digit counts, leading zeros too, so `0007` and `7` are different seeds.
    - **The key** is numbers separated by dots, like `987.1.242.43.67`: up to 256 numbers of up to 18 digits each. Each number picks a table, so `2026` is a single table and `2.0.2.6` is four. Here leading zeros don't count, so `07` is the same as `7`.
@@ -116,7 +120,8 @@ bash tests/run_tests.sh
 ## What's where
 
 - `yabgu_core.c`, `yabgu_core.h`: the engine (everything except the window), shared by every version.
-- `yabgu_gui.c`: the window on Linux and Windows, made with GTK 4.
+- `yabgu_gui.c`: the window on Linux, made with GTK 4.
+- `yabgu_win.c`, `yabgu_win.rc`, `yabgu_win.manifest`: the window on Windows, made with Windows' own controls, so Yabgu for Windows is a single .exe.
 - `icons/`: the app icon (the same Y as the Android app) and `make_icons.py`, which draws it.
 - `android/`: the Android app.
 - `argon2/`: the Argon2 and BLAKE2b reference code.
@@ -129,10 +134,10 @@ bash tests/run_tests.sh
 - [xoshiro256**](https://prng.di.unimi.it/) by David Blackman and Sebastiano Vigna, and splitmix64 by Sebastiano Vigna, both public domain.
 - The inside-out layout borrows Ron Rivest's all-or-nothing idea (1997) and the hash-encrypt-hash shape of wide-block modes such as HCTR2 and Adiantum.
 - The Y in the icon is drawn from [Liberation Serif](https://github.com/liberationfonts/liberation-fonts) (SIL Open Font License).
-- The window uses [GTK](https://gtk.org) (LGPL). The Windows download includes GTK and the libraries it uses, built by [MSYS2](https://www.msys2.org); their licenses are in its `licenses` folder.
+- The Linux window uses [GTK](https://gtk.org) (LGPL).
 
 ## License
 
-Released under the [MIT License](LICENSE). The `argon2/` folder and the libraries bundled in the Windows download keep their own licenses.
+Released under the [MIT License](LICENSE). The `argon2/` folder keeps its own license.
 
 Copyright (c) 2026 [kyzenia](https://github.com/kyzenia)

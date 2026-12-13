@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.kyzenia.yabgu"
         minSdk = 24             // Android 7.0
         targetSdk = 37
-        versionCode = 1
-        versionName = "3.0"     // the Yabgu format version it speaks
+        versionCode = 2
+        versionName = "3.0.1"   // app version; files stay in the frozen v3.0 format
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
