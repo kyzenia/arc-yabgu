@@ -154,6 +154,8 @@ cp orig.bin f; echo "victim" > victim; ln -s victim f.yabgu; enc f 1 1
 [ "$(cat victim)" = victim ] && cmp -s f orig.bin; ok $? "link to another file not followed"; rm -f f.yabgu
 ln -s missing f.yabgu; enc f 1 1; [ ! -e missing ] && cmp -s f orig.bin; ok $? "dangling link not followed"
 grep -qx OUTPUT_EXISTS out.log; ok $? "dangling link message"; rm -f f.yabgu
+echo "secret" > target; ln -s target lnk; enc lnk 1 1
+grep -qx NOT_A_FILE out.log && [ ! -e lnk.yabgu ] && [ -L lnk ] && [ "$(cat target)" = secret ]; ok $? "a link to the file is refused (deleting it would leave the file)"; rm -f lnk target
 enc f 1 1; [ "$(stat -c %a f.yabgu)" = 600 ]; ok $? "new file readable only by you"; dec f.yabgu 1 1; [ "$(stat -c %a f)" = 600 ]; ok $? "decrypted file too"
 if [ -n "$SMALLFS" ]; then   # a directory on a tiny file system, like a 64 KB tmpfs
   head -c 50000 /dev/urandom > "$SMALLFS/full"; cp "$SMALLFS/full" fullo; enc "$SMALLFS/full" 1 1

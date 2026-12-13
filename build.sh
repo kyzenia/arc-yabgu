@@ -42,7 +42,7 @@ if [ -n "$windows" ]; then
     # -mwindows: no console window next to it; -static: no DLLs next to it.
     $cc -O2 -s -Wall -Wextra $EXTRA -municode -mwindows -static -DARGON2_NO_THREADS -I. -Iargon2 \
         -o "$out" yabgu_win.c yabgu_core.c "$tmp/resources.o" $argon2 \
-        -lcomctl32 -lcomdlg32 -lshell32 -lshlwapi -ldwmapi -lgdiplus -lgdi32 -luser32 -ladvapi32
+        -lcomctl32 -lcomdlg32 -lshell32 -lshlwapi -lgdi32 -luser32 -ladvapi32
 else
     out=${OUT:-yabgu}
     pc=${PKG_CONFIG:-pkg-config}
