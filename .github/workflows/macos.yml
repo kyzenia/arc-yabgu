@@ -1,0 +1,119 @@
+name: macos
+
+# Builds Yabgu.app on one of GitHub's Macs and checks it:
+#   - the engine tests (tests/run_tests.sh), run on macOS
+#   - a test build of the app drives its own window (chooses a file, types a
+#     seed and key, presses Encrypt, then Decrypt): the encrypted file must
+#     match tests/reference.py byte for byte, and the decrypted one the
+#     original; it also saves screenshots
+#   - the app is universal (Apple silicon + Intel) and its signature is sound
+# Runs on pull requests that touch the Mac app or the engine, and from
+# release.yml for releases (which then attaches yabgu-macos.zip).
+on:
+  pull_request:
+    paths:
+      - 'yabgu_mac.m'
+      - 'yabgu_core.*'
+      - 'build-mac.sh'
+      - 'icons/yabgu.icns'
+      - 'argon2/**'
+      - 'tests/**'
+      - '.github/workflows/macos.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install Argon2 for the Python test model, and GNU stat for the tests
+        run: |
+          pip install argon2-cffi
+          brew install coreutils
+          echo "$(brew --prefix)/opt/coreutils/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Run the engine tests on macOS
+        run: CC=clang bash tests/run_tests.sh
+
+      - name: Build the test app
+        run: sh build-mac.sh test
+
+      - name: Drive the test app (light and dark)
+        run: |
+          export YABGU_UI_TEST_SEED=-0013526743148362 YABGU_UI_TEST_KEY=219.478.420.578
+          for look in light dark; do
+            if [ $look = dark ]; then export YABGU_UI_TEST_DARK=1; fi
+            work="$RUNNER_TEMP/$look"; mkdir -p "$work" "shots/$look"
+            head -c 3000000 /dev/urandom > "$work/orig.bin"
+            cp "$work/orig.bin" "$work/Notes ü.bin"
+            YABGU_UI_TEST_FILE="$work/Notes ü.bin" YABGU_UI_TEST_DIR="shots/$look" perl -e 'alarm 300; exec @ARGV' \
+              build/test/Yabgu.app/Contents/MacOS/Yabgu > out-$look.txt
+            cat out-$look.txt
+            grep -qxF "ENCRYPTED $work/Notes ü.bin.yabgu" out-$look.txt
+            grep -qxF "STATUS Encrypted and saved as “Notes ü.bin.yabgu”; the original was deleted." out-$look.txt
+            grep -qxF "DECRYPTED $work/Notes ü.bin" out-$look.txt
+            grep -q '^TAKEN “Notes ü.bin.yabgu” already exists' out-$look.txt
+            grep -qxF 'CANCEL Cancelled. Nothing was changed.' out-$look.txt
+            grep -qxF 'LEFTOVER 0' out-$look.txt
+            grep -qxF 'MARKS 1 1' out-$look.txt
+            grep -qxF 'CLEARED 1' out-$look.txt
+            cmp "$work/Notes ü.bin" "$work/orig.bin"
+            ls "shots/$look"
+          done
+
+      - name: Check the encrypted file against the reference model
+        run: |
+          # The test app again, this time only encrypting, so the result stays.
+          work="$RUNNER_TEMP/check"; mkdir -p "$work"
+          head -c 300001 /dev/urandom > "$work/orig.bin"; cp "$work/orig.bin" "$work/f"
+          KDF_T=2 KDF_M=262144 python3 -I tests/reference.py e 7 987.1.242 "$work/orig.bin" "$work/expected"
+          YABGU_UI_TEST_ENCRYPT_ONLY=1 YABGU_UI_TEST_FILE="$work/f" YABGU_UI_TEST_SEED=7 YABGU_UI_TEST_KEY=987.1.242 \
+            YABGU_UI_TEST_DIR="$work" perl -e 'alarm 300; exec @ARGV' build/test/Yabgu.app/Contents/MacOS/Yabgu
+          cmp "$work/f.yabgu" "$work/expected"
+          echo "The Mac app writes the same encrypted file as the reference model."
+
+      - name: Build the app
+        run: sh build-mac.sh
+
+      - name: Check the app
+        run: |
+          lipo -archs build/Yabgu.app/Contents/MacOS/Yabgu | tee archs.txt
+          grep -q arm64 archs.txt && grep -q x86_64 archs.txt
+          codesign --verify --deep --strict --verbose=2 build/Yabgu.app
+          plutil -p build/Yabgu.app/Contents/Info.plist | grep -q io.github.kyzenia.yabgu.file
+          otool -L build/Yabgu.app/Contents/MacOS/Yabgu
+
+      - name: Upload the screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: yabgu-macos-screenshots
+          path: shots/
+          if-no-files-found: error
+
+      - name: Generate artifact attestation
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/yabgu-macos.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: yabgu-macos.zip
+          path: dist/yabgu-macos.zip
+          if-no-files-found: error
