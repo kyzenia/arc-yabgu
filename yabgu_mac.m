@@ -1079,7 +1079,9 @@ static NSTextField *wrapping(NSString *text, CGFloat size) {
     [page addSubview:note];
 
     // Extra height goes to the drop area, not to the lines of text.
-    [self.drop setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationVertical];
+    NSLayoutConstraint *tall = [self.drop.heightAnchor constraintEqualToConstant:4000];
+    tall.priority = 200;    // as tall as the window allows, but never resizes the window
+    tall.active = YES;
     for (NSView *v in @[self.status, note, grid, actions, self.progressRow])
         [v setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationVertical];
 
