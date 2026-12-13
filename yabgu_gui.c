@@ -25,6 +25,8 @@
 
 #include <gtk/gtk.h>
 #include <glib/gstdio.h>
+#include <errno.h>
+#include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
 
@@ -516,6 +518,299 @@ static void onDestroy(GtkWidget *window, Yabgu *y) {
     y->window = NULL;
 }
 
+#ifndef G_OS_WIN32
+/* ---------- adding Yabgu to the app menu (Linux) ---------- */
+
+// The Linux download is one file you can run from anywhere. "Add to App
+// Menu" (or "yabgu --install") makes it a proper app for you alone, with no
+// root needed, by the freedesktop.org rules every Linux desktop follows:
+//   ~/.local/bin/yabgu                                      a copy of the program
+//   ~/.local/share/applications/io.github.kyzenia.Yabgu.desktop             the menu entry
+//   ~/.local/share/icons/hicolor/NxN/apps/io.github.kyzenia.Yabgu.png       the icon
+//   ~/.local/share/mime/packages/io.github.kyzenia.Yabgu.xml  ".yabgu" files as a
+//                                      file type of their own, with the Y as icon
+// The menu entry is named after the app ID, which is how GNOME and KDE match
+// a window to its entry (for the icon in the dock and Alt+Tab). "Remove from
+// App Menu" (or "yabgu --uninstall") deletes exactly these files again.
+
+#define MIME_TYPE "application/x-yabgu"
+#define MIME_ICON "application-x-yabgu"
+
+static const int ICON_SIZES[] = {16, 24, 32, 48, 64, 128, 256};
+
+static char *binPath(void) {
+    return g_build_filename(g_get_home_dir(), ".local", "bin", "yabgu", NULL);
+}
+
+static char *desktopPath(void) {
+    return g_build_filename(g_get_user_data_dir(), "applications", APP_ID ".desktop", NULL);
+}
+
+static char *iconPath(int size, const char *kind, const char *name) {
+    char *dir = g_strdup_printf("%dx%d", size, size);
+    char *file = g_strconcat(name, ".png", NULL);
+    char *path = g_build_filename(g_get_user_data_dir(), "icons", "hicolor", dir, kind, file, NULL);
+    g_free(file);
+    g_free(dir);
+    return path;
+}
+
+static gboolean menuEntryExists(void) {
+    char *path = desktopPath();
+    gboolean exists = g_file_test(path, G_FILE_TEST_EXISTS);
+    g_free(path);
+    return exists;
+}
+
+// A path as a desktop entry's Exec line wants it: in double quotes, with ",
+// `, $ and \ escaped by a backslash, that backslash escaped once more for
+// the file, and % doubled.
+static char *execQuoted(const char *path) {
+    GString *s = g_string_new("\"");
+    for (const char *p = path; *p; p++) {
+        if (*p == '\\') g_string_append(s, "\\\\\\\\");       // a backslash: four in the file
+        else if (strchr("\"`$", *p)) g_string_append_printf(s, "\\\\%c", *p);
+        else if (*p == '%') g_string_append(s, "%%");
+        else g_string_append_c(s, *p);
+    }
+    g_string_append_c(s, '"');
+    return g_string_free(s, FALSE);
+}
+
+// Runs a helper that refreshes the desktop's caches, if it's there. Nothing
+// depends on it: desktops also notice the new files on their own.
+static void refresh(const char *program, const char *dir) {
+    char *found = g_find_program_in_path(program);
+    if (!found) return;
+    char *argv[] = {found, (char *)dir, NULL};
+    g_spawn_sync(NULL, argv, NULL, G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+                 NULL, NULL, NULL, NULL, NULL, NULL);
+    g_free(found);
+}
+
+static gboolean writeFile(const char *path, const void *data, gsize len, int mode, GError **error) {
+    char *dir = g_path_get_dirname(path);
+    int ok = g_mkdir_with_parents(dir, 0755);
+    g_free(dir);
+    if (ok != 0) {
+        int e = errno;
+        g_set_error(error, G_FILE_ERROR, g_file_error_from_errno(e), "%s", g_strerror(e));
+        return FALSE;
+    }
+    // Written to a new file next to it, then renamed over it, so a copy of
+    // the program that's running right now keeps working.
+    if (!g_file_set_contents_full(path, data, (gssize)len, G_FILE_SET_CONTENTS_CONSISTENT, mode, error))
+        return FALSE;
+    return TRUE;
+}
+
+// Returns NULL on success, or why it failed (free it with g_free()).
+// *where gets the program's new path.
+static char *installForMe(char **where) {
+    GError *error = NULL;
+    char *message = NULL;
+    char *target = binPath(), *desktop = desktopPath();
+    *where = g_strdup(target);
+
+    // 1. The program itself, unless this already is that copy.
+    char *self = g_file_read_link("/proc/self/exe", &error);
+    if (!self) goto failed;
+    char *realTarget = realpath(target, NULL);
+    gboolean same = realTarget && strcmp(realTarget, self) == 0;
+    free(realTarget);
+    if (!same) {
+        char *bytes = NULL;
+        gsize len = 0;
+        gboolean ok = g_file_get_contents(self, &bytes, &len, &error) &&
+                      writeFile(target, bytes, len, 0755, &error);
+        g_free(bytes);
+        if (!ok) {
+            g_free(self);
+            goto failed;
+        }
+    }
+    g_free(self);
+
+    // 2. The icons, from the copies built into the program.
+    for (size_t i = 0; i < G_N_ELEMENTS(ICON_SIZES); i++) {
+        int n = ICON_SIZES[i];
+        char *res = g_strdup_printf("/io/github/kyzenia/Yabgu/icons/%dx%d/apps/" APP_ID ".png", n, n);
+        GBytes *png = g_resources_lookup_data(res, G_RESOURCE_LOOKUP_FLAGS_NONE, &error);
+        g_free(res);
+        if (!png) goto failed;
+        gsize len = 0;
+        const void *data = g_bytes_get_data(png, &len);
+        char *path = iconPath(n, "apps", APP_ID);
+        gboolean ok = writeFile(path, data, len, 0644, &error);
+        g_free(path);
+        if (ok) {
+            path = iconPath(n, "mimetypes", MIME_ICON);
+            ok = writeFile(path, data, len, 0644, &error);
+            g_free(path);
+        }
+        g_bytes_unref(png);
+        if (!ok) goto failed;
+    }
+
+    // ".yabgu" files as a file type of their own, opened by Yabgu.
+    char *mime = g_build_filename(g_get_user_data_dir(), "mime", "packages", APP_ID ".xml", NULL);
+    static const char MIME_XML[] =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"
+        "  <mime-type type=\"" MIME_TYPE "\">\n"
+        "    <comment>Yabgu encrypted file</comment>\n"
+        "    <icon name=\"" MIME_ICON "\"/>\n"
+        "    <glob pattern=\"*.yabgu\"/>\n"
+        "  </mime-type>\n"
+        "</mime-info>\n";
+    gboolean mimeOk = writeFile(mime, MIME_XML, strlen(MIME_XML), 0644, &error);
+    g_free(mime);
+    if (!mimeOk) goto failed;
+    char *mimeDir = g_build_filename(g_get_user_data_dir(), "mime", NULL);
+    refresh("update-mime-database", mimeDir);
+    g_free(mimeDir);
+
+    // 3. The menu entry, pointing at the copy by its full path (so it works
+    // even where ~/.local/bin isn't on the PATH).
+    char *exec = execQuoted(target);
+    char *entry = g_strdup_printf(
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=Yabgu\n"
+        "GenericName=File Encryption\n"
+        "Comment=Encrypt and decrypt files with your own seed and key\n"
+        "Exec=%s %%f\n"
+        "Icon=" APP_ID "\n"
+        "Terminal=false\n"
+        "Categories=Utility;\n"
+        "Keywords=encrypt;decrypt;cipher;file;\n"
+        "MimeType=" MIME_TYPE ";\n"
+        "StartupNotify=true\n"
+        "StartupWMClass=yabgu\n", exec);
+    gboolean ok = writeFile(desktop, entry, strlen(entry), 0644, &error);
+    g_free(entry);
+    g_free(exec);
+    if (!ok) goto failed;
+
+    char *apps = g_path_get_dirname(desktop);
+    refresh("update-desktop-database", apps);
+    g_free(apps);
+    char *hicolor = g_build_filename(g_get_user_data_dir(), "icons", "hicolor", NULL);
+    char *index = g_build_filename(hicolor, "index.theme", NULL);
+    if (g_file_test(index, G_FILE_TEST_EXISTS)) refresh("gtk-update-icon-cache", hicolor);
+    g_free(index);
+    g_free(hicolor);
+    g_free(target);
+    g_free(desktop);
+    return NULL;
+
+failed:
+    message = g_strdup(error ? error->message : "unknown error");
+    g_clear_error(&error);
+    g_free(target);
+    g_free(desktop);
+    return message;
+}
+
+static int removeIfThere(const char *path, GString *problems) {
+    if (g_remove(path) == 0 || errno == ENOENT) return 0;
+    if (problems->len) g_string_append(problems, "; ");
+    g_string_append_printf(problems, "%s: %s", path, g_strerror(errno));
+    return -1;
+}
+
+// Returns NULL on success, or what couldn't be removed (free it with g_free()).
+static char *uninstallForMe(void) {
+    GString *problems = g_string_new(NULL);
+    char *path = desktopPath();
+    removeIfThere(path, problems);
+    g_free(path);
+    for (size_t i = 0; i < G_N_ELEMENTS(ICON_SIZES); i++) {
+        path = iconPath(ICON_SIZES[i], "apps", APP_ID);
+        removeIfThere(path, problems);
+        g_free(path);
+        path = iconPath(ICON_SIZES[i], "mimetypes", MIME_ICON);
+        removeIfThere(path, problems);
+        g_free(path);
+    }
+    path = g_build_filename(g_get_user_data_dir(), "mime", "packages", APP_ID ".xml", NULL);
+    removeIfThere(path, problems);
+    g_free(path);
+    char *mimeDir = g_build_filename(g_get_user_data_dir(), "mime", NULL);
+    refresh("update-mime-database", mimeDir);
+    g_free(mimeDir);
+    path = binPath();
+    removeIfThere(path, problems);
+    g_free(path);
+    char *apps = g_build_filename(g_get_user_data_dir(), "applications", NULL);
+    refresh("update-desktop-database", apps);
+    g_free(apps);
+    if (problems->len == 0) {
+        g_string_free(problems, TRUE);
+        return NULL;
+    }
+    return g_string_free(problems, FALSE);
+}
+
+// Shows "Add to App Menu" or "Remove from App Menu", whichever fits.
+static void updateInstallActions(void) {
+    GApplication *app = g_application_get_default();
+    if (!app) return;
+    gboolean there = menuEntryExists();
+    g_simple_action_set_enabled(G_SIMPLE_ACTION(g_action_map_lookup_action(G_ACTION_MAP(app), "install")), !there);
+    g_simple_action_set_enabled(G_SIMPLE_ACTION(g_action_map_lookup_action(G_ACTION_MAP(app), "uninstall")), there);
+}
+
+static void onInstall(GSimpleAction *action, GVariant *parameter, gpointer data) {
+    (void)action;
+    (void)parameter;
+    Yabgu *y = data;
+    char *where = NULL;
+    char *problem = installForMe(&where);
+    if (problem) status(y, BAD, "Couldn't add Yabgu to your app menu: %s", problem);
+    else status(y, GOOD, "Added Yabgu to your app menu. It runs from %s now, so you can delete the file you downloaded.", where);
+    g_free(problem);
+    g_free(where);
+    updateInstallActions();
+}
+
+static void onUninstall(GSimpleAction *action, GVariant *parameter, gpointer data) {
+    (void)action;
+    (void)parameter;
+    Yabgu *y = data;
+    char *problem = uninstallForMe();
+    if (problem) status(y, BAD, "Couldn't remove everything: %s", problem);
+    else status(y, GOOD, "Removed Yabgu from your app menu, with its copy in ~/.local/bin.");
+    g_free(problem);
+    updateInstallActions();
+}
+
+// "yabgu --install" and "yabgu --uninstall", for a terminal.
+static int onLocalOptions(GApplication *app, GVariantDict *options, gpointer data) {
+    (void)app;
+    (void)data;
+    if (g_variant_dict_contains(options, "install")) {
+        char *where = NULL;
+        char *problem = installForMe(&where);
+        if (problem) g_printerr("Couldn't add Yabgu to your app menu: %s\n", problem);
+        else g_print("Added Yabgu to your app menu. It runs from %s now.\n", where);
+        int rc = problem ? 1 : 0;
+        g_free(problem);
+        g_free(where);
+        return rc;
+    }
+    if (g_variant_dict_contains(options, "uninstall")) {
+        char *problem = uninstallForMe();
+        if (problem) g_printerr("Couldn't remove everything: %s\n", problem);
+        else g_print("Removed Yabgu from your app menu, with its copy in ~/.local/bin.\n");
+        int rc = problem ? 1 : 0;
+        g_free(problem);
+        return rc;
+    }
+    return -1;                  // go on and open the window
+}
+#endif
+
 static void onAbout(GSimpleAction *action, GVariant *parameter, gpointer data) {
     (void)action;
     (void)parameter;
@@ -671,6 +966,16 @@ static void buildWindow(GtkApplication *app, Yabgu *y) {
     // Header bar with a menu: About and Quit.
     GtkWidget *header = gtk_header_bar_new();
     GMenu *menu = g_menu_new();
+#ifndef G_OS_WIN32
+    // Only one of these shows: the one that fits.
+    for (int i = 0; i < 2; i++) {
+        GMenuItem *mi = g_menu_item_new(i == 0 ? "Add to App Menu" : "Remove from App Menu",
+                                        i == 0 ? "app.install" : "app.uninstall");
+        g_menu_item_set_attribute(mi, "hidden-when", "s", "action-disabled");
+        g_menu_append_item(menu, mi);
+        g_object_unref(mi);
+    }
+#endif
     g_menu_append(menu, "About Yabgu", "app.about");
     g_menu_append(menu, "Quit", "app.quit");
     GtkWidget *menuButton = gtk_menu_button_new();
@@ -829,8 +1134,20 @@ int main(int argc, char **argv) {
     static const GActionEntry actions[] = {
         {"about", onAbout, NULL, NULL, NULL, {0}},
         {"quit", onQuit, NULL, NULL, NULL, {0}},
+#ifndef G_OS_WIN32
+        {"install", onInstall, NULL, NULL, NULL, {0}},
+        {"uninstall", onUninstall, NULL, NULL, NULL, {0}},
+#endif
     };
     g_action_map_add_action_entries(G_ACTION_MAP(app), actions, G_N_ELEMENTS(actions), &yabgu);
+#ifndef G_OS_WIN32
+    updateInstallActions();
+    g_application_add_main_option(G_APPLICATION(app), "install", 0, 0, G_OPTION_ARG_NONE,
+                                  "Add Yabgu to your app menu (copies it to ~/.local/bin)", NULL);
+    g_application_add_main_option(G_APPLICATION(app), "uninstall", 0, 0, G_OPTION_ARG_NONE,
+                                  "Remove Yabgu from your app menu again", NULL);
+    g_signal_connect(app, "handle-local-options", G_CALLBACK(onLocalOptions), NULL);
+#endif
     static const char *quitKeys[] = {"<Control>q", NULL};
     gtk_application_set_accels_for_action(app, "app.quit", quitKeys);
     g_signal_connect(app, "activate", G_CALLBACK(onActivate), &yabgu);
