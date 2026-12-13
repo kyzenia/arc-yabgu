@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A white capital Y, drawn from Liberation Serif (SIL Open Font License),
+     the free twin of Times New Roman, at the size of Bilge's B. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M57.19 57.94V70.57L63.2 71.34V72.83H45.73V71.34L51.74 70.57V58.1L38.46 37.23L34.2 36.5V35H50.19V36.5L45.11 37.23L55.97 54.69L66.3 37.23L61.5 36.5V35H73.8V36.5L69.66 37.23Z" />
+</vector>

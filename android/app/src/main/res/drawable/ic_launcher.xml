@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon for Android 7 to 7.1 (and Yabgu's own files on its screen).
+     Newer versions use drawable-anydpi-v26 for the app icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="72" android:viewportHeight="72">
+    <path android:fillColor="#000000" android:pathData="M14,0 h44 a14,14 0 0 1 14,14 v44 a14,14 0 0 1 -14,14 h-44 a14,14 0 0 1 -14,-14 v-44 a14,14 0 0 1 14,-14 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M39.02 39.73V51.7L44.71 52.42V53.84H28.17V52.42L33.86 51.7V39.89L21.27 20.11L17.24 19.42V18H32.39V19.42L27.58 20.11L37.87 36.66L47.65 20.11L43.11 19.42V18H54.76V19.42L50.83 20.11Z" />
+</vector>

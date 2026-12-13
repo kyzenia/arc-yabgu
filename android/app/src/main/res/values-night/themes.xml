@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 with fixed steel gray colors (not the wallpaper's). -->
+    <style name="Theme.Yabgu" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#BAC9D1</item>
+        <item name="colorOnPrimary">#253239</item>
+        <item name="colorPrimaryContainer">#3B4950</item>
+        <item name="colorOnPrimaryContainer">#D6E5ED</item>
+        <item name="colorSecondary">#C0C8CD</item>
+        <item name="colorOnSecondary">#2A3236</item>
+        <item name="colorSecondaryContainer">#40484C</item>
+        <item name="colorOnSecondaryContainer">#DCE4E9</item>
+        <item name="colorTertiary">#B4CAD6</item>
+        <item name="colorOnTertiary">#1F333C</item>
+        <item name="colorTertiaryContainer">#354A53</item>
+        <item name="colorOnTertiaryContainer">#D0E6F2</item>
+        <item name="colorError">#FFB4AB</item>
+        <item name="colorOnError">#690005</item>
+        <item name="colorErrorContainer">#93000A</item>
+        <item name="colorOnErrorContainer">#FFDAD6</item>
+        <item name="android:colorBackground">#121314</item>
+        <item name="colorOnBackground">#E3E2E2</item>
+        <item name="colorSurface">#121314</item>
+        <item name="colorOnSurface">#E3E2E2</item>
+        <item name="colorSurfaceVariant">#464747</item>
+        <item name="colorOnSurfaceVariant">#C7C6C7</item>
+        <item name="colorOutline">#919091</item>
+        <item name="colorOutlineVariant">#464747</item>
+        <item name="colorSurfaceInverse">#E3E2E2</item>
+        <item name="colorOnSurfaceInverse">#303031</item>
+        <item name="colorPrimaryInverse">#536068</item>
+        <item name="colorSurfaceBright">#39393A</item>
+        <item name="colorSurfaceDim">#121314</item>
+        <item name="colorSurfaceContainerLowest">#0D0E0F</item>
+        <item name="colorSurfaceContainerLow">#1B1C1C</item>
+        <item name="colorSurfaceContainer">#1F2020</item>
+        <item name="colorSurfaceContainerHigh">#292A2B</item>
+        <item name="colorSurfaceContainerHighest">#343535</item>
+    </style>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Yabgu's icon, built into the program by build.sh. GTK finds it by the
+     app ID (io.github.kyzenia.Yabgu) under the app's /icons resource path. -->
+<gresources>
+  <gresource prefix="/io/github/kyzenia/Yabgu/icons">
+    <file alias="16x16/apps/io.github.kyzenia.Yabgu.png">yabgu-16.png</file>
+    <file alias="24x24/apps/io.github.kyzenia.Yabgu.png">yabgu-24.png</file>
+    <file alias="32x32/apps/io.github.kyzenia.Yabgu.png">yabgu-32.png</file>
+    <file alias="48x48/apps/io.github.kyzenia.Yabgu.png">yabgu-48.png</file>
+    <file alias="64x64/apps/io.github.kyzenia.Yabgu.png">yabgu-64.png</file>
+    <file alias="128x128/apps/io.github.kyzenia.Yabgu.png">yabgu-128.png</file>
+    <file alias="256x256/apps/io.github.kyzenia.Yabgu.png">yabgu-256.png</file>
+  </gresource>
+</gresources>
