@@ -1,8 +1,8 @@
 name: release
 
-# Push a tag like v3.0 to build everything and attach it to a release:
+# Push a tag like v3.0.1 to build everything and attach it to a release:
 #   yabgu-linux-x86_64          the window app for Linux (needs GTK 4)
-#   yabgu-windows-x86_64.zip    the window app for Windows, with GTK bundled
+#   yabgu-windows-x86_64.exe    the window app for Windows: one file, nothing else needed
 #   yabgu-android.apk           the Android app (only if the signing key secrets are set)
 on:
   push:
@@ -69,37 +69,46 @@ jobs:
 
   windows:
     needs: test
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: msys2 {0}
+    # Built with the MinGW-w64 cross compiler, into one .exe that uses only
+    # Windows' own DLLs.
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: zip
-          pacboy: gcc:p gtk4:p pkgconf:p
+      - name: Install MinGW-w64
+        run: |
+          # Yabgu needs nothing from Microsoft's package server, and when that
+          # server is down "apt-get update" fails the whole job, so drop it.
+          for f in /etc/apt/sources.list.d/*; do
+            if grep -q packages.microsoft.com "$f"; then sudo rm -f "$f"; fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64
 
       - name: Build
-        run: sh build.sh
+        run: CC=x86_64-w64-mingw32-gcc OUT=yabgu-windows-x86_64.exe sh build.sh
 
-      - name: Make the zip (yabgu.exe, GTK and its licenses)
-        run: sh package-windows.sh
+      - name: Check that it needs only Windows' own DLLs
+        run: |
+          dlls=$(x86_64-w64-mingw32-objdump -p yabgu-windows-x86_64.exe | sed -n 's/^[[:space:]]*DLL Name: //p')
+          echo "$dlls"
+          other=$(echo "$dlls" | grep -viE '^(advapi32|comctl32|comdlg32|dwmapi|gdi32|gdiplus|kernel32|msvcrt|shell32|shlwapi|user32|uxtheme)\.dll$' || true)
+          if [ -n "$other" ]; then
+            echo "::error::yabgu-windows-x86_64.exe needs DLLs that don't come with Windows: $other"
+            exit 1
+          fi
 
       - name: Generate artifact attestation
         uses: actions/attest@v4
         with:
-          subject-path: dist/yabgu-windows-x86_64.zip
+          subject-path: yabgu-windows-x86_64.exe
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: yabgu-windows-x86_64.zip
-          path: dist/yabgu-windows-x86_64.zip
+          name: yabgu-windows-x86_64.exe
+          path: yabgu-windows-x86_64.exe
           if-no-files-found: error
 
   # Builds the release APK, signs it with the key in the repo secrets
