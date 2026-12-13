@@ -1078,6 +1078,11 @@ static NSTextField *wrapping(NSString *text, CGFloat size) {
     note.textColor = NSColor.secondaryLabelColor;
     [page addSubview:note];
 
+    // Extra height goes to the drop area, not to the lines of text.
+    [self.drop setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationVertical];
+    for (NSView *v in @[self.status, note, grid, actions, self.progressRow])
+        [v setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationVertical];
+
     const CGFloat m = 18;
     [NSLayoutConstraint activateConstraints:@[
         [self.drop.topAnchor constraintEqualToAnchor:page.topAnchor constant:m],
