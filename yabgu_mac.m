@@ -1083,6 +1083,10 @@ static NSTextField *wrapping(NSString *text, CGFloat size) {
     for (NSView *v in @[self.status, note, grid, actions, self.progressRow])
         [v setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationVertical];
 
+    NSLayoutConstraint *snug = [self.status.heightAnchor constraintEqualToConstant:34];
+    snug.priority = NSLayoutPriorityDefaultLow + 1;    // grows only for a long message
+    snug.active = YES;
+
     const CGFloat m = 18;
     [NSLayoutConstraint activateConstraints:@[
         [self.drop.topAnchor constraintEqualToAnchor:page.topAnchor constant:m],
