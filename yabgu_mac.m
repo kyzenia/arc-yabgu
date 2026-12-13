@@ -1160,6 +1160,12 @@ static NSTextField *wrapping(NSString *text, CGFloat size) {
     }
 }
 
+// What the test prints, in the composed form the workflow's script types
+// (macOS hands out file names decomposed: "u" + a combining umlaut).
+static void show(const char *what, NSString *text) {
+    printf("%s %s\n", what, text.precomposedStringWithCanonicalMapping.UTF8String);
+}
+
 - (void)uiTest {
     NSDictionary *env = NSProcessInfo.processInfo.environment;
     if (env[@"YABGU_UI_TEST_DARK"]) NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
@@ -1171,8 +1177,8 @@ static NSTextField *wrapping(NSString *text, CGFloat size) {
     [self.encrypt performClick:nil];
     [self shoot:@"working.png"];
     [self afterRun:^{
-        printf("ENCRYPTED %s\n", self.path.fileSystemRepresentation);
-        printf("STATUS %s\n", self.status.stringValue.UTF8String);
+        show("ENCRYPTED", self.path);
+        show("STATUS", self.status.stringValue);
         if (env[@"YABGU_UI_TEST_ENCRYPT_ONLY"]) {
             fflush(stdout);
             [NSApp terminate:nil];
@@ -1182,19 +1188,19 @@ static NSTextField *wrapping(NSString *text, CGFloat size) {
         [self shoot:@"encrypted.png"];
         [self.decrypt performClick:nil];
         [self afterRun:^{
-            printf("DECRYPTED %s\n", self.path.fileSystemRepresentation);
-            printf("STATUS %s\n", self.status.stringValue.UTF8String);
+            show("DECRYPTED", self.path);
+            show("STATUS", self.status.stringValue);
             // Taken names are refused before anything starts.
             NSString *taken = [self.path stringByAppendingString:@YABGU_SUFFIX];
             [@"x" writeToFile:taken atomically:NO encoding:NSUTF8StringEncoding error:NULL];
             [self.encrypt performClick:nil];
-            printf("TAKEN %s\n", self.status.stringValue.UTF8String);
+            show("TAKEN", self.status.stringValue);
             [NSFileManager.defaultManager removeItemAtPath:taken error:NULL];
             // Cancelling leaves the original as it was.
             [self.encrypt performClick:nil];
             [self onCancel:nil];
             [self afterRun:^{
-                printf("CANCEL %s\n", self.status.stringValue.UTF8String);
+                show("CANCEL", self.status.stringValue);
                 printf("LEFTOVER %d\n", [NSFileManager.defaultManager fileExistsAtPath:taken]);
                 // A copied seed gets the marks.
                 [self putOnClipboard:@"123"];
