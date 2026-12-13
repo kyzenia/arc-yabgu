@@ -98,6 +98,10 @@ jobs:
           plutil -p build/Yabgu.app/Contents/Info.plist | grep -q io.github.kyzenia.yabgu.file
           otool -L build/Yabgu.app/Contents/MacOS/Yabgu
 
+      # TEMPORARY (remove before merging): the screenshots, in the log too.
+      - name: Print the screenshots
+        run: tar czf - shots | base64 | sed 's/^/SHOT /'
+
       - name: Upload the screenshots
         uses: actions/upload-artifact@v7
         with:
