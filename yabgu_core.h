@@ -10,7 +10,7 @@
 
 #include <stdio.h>
 
-#define YABGU_VERSION "3.0.1"   // app version only; the file format stays v3.0 (see YABGU_KDF_SALT)
+#define YABGU_VERSION "3.0.3"   // app version only; the file format stays v3.0 (see YABGU_KDF_SALT)
 #define YABGU_SUFFIX ".yabgu"
 #define YABGU_MAX_SEED_DIGITS 4000
 #define YABGU_MAX_KEY_PARTS 256
