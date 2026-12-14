@@ -40,7 +40,6 @@
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlwapi.h>
-#include <dwmapi.h>
 #include <process.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -73,36 +72,111 @@ typedef struct {
     void *debugCallback;
     BOOL noBackgroundThread, noExternalCodecs;
 } GdiplusStartupInput;
-int WINAPI GdiplusStartup(ULONG_PTR *token, const GdiplusStartupInput *input, void *output);
-void WINAPI GdiplusShutdown(ULONG_PTR token);
-int WINAPI GdipCreateFromHDC(HDC dc, void **graphics);
-int WINAPI GdipDeleteGraphics(void *graphics);
-int WINAPI GdipSetSmoothingMode(void *graphics, int mode);
-int WINAPI GdipSetPixelOffsetMode(void *graphics, int mode);
-int WINAPI GdipCreatePath(int fillMode, void **path);
-int WINAPI GdipDeletePath(void *path);
-int WINAPI GdipStartPathFigure(void *path);
-int WINAPI GdipClosePathFigure(void *path);
-int WINAPI GdipAddPathArc(void *path, REAL x, REAL y, REAL w, REAL h, REAL start, REAL sweep);
-int WINAPI GdipAddPathLine(void *path, REAL x1, REAL y1, REAL x2, REAL y2);
-int WINAPI GdipAddPathBezier(void *path, REAL x1, REAL y1, REAL x2, REAL y2, REAL x3, REAL y3, REAL x4, REAL y4);
-int WINAPI GdipCreateSolidFill(DWORD argb, void **brush);
-int WINAPI GdipDeleteBrush(void *brush);
-int WINAPI GdipFillPath(void *graphics, void *brush, void *path);
-int WINAPI GdipFillEllipse(void *graphics, void *brush, REAL x, REAL y, REAL w, REAL h);
-int WINAPI GdipCreatePen1(DWORD argb, REAL width, int unit, void **pen);
-int WINAPI GdipDeletePen(void *pen);
-int WINAPI GdipSetPenDashStyle(void *pen, int style);
-int WINAPI GdipSetPenLineJoin(void *pen, int join);
-int WINAPI GdipSetPenStartCap(void *pen, int cap);
-int WINAPI GdipSetPenEndCap(void *pen, int cap);
-int WINAPI GdipDrawPath(void *graphics, void *pen, void *path);
+// GDI+ isn't linked in: its functions are looked up in Windows' own copy
+// (see loadSystemDlls), so a gdiplus.dll planted next to the .exe, say in
+// Downloads, is never loaded.
+#define GDIPLUS_FUNCTIONS(X) \
+    X(int, GdiplusStartup, (ULONG_PTR *token, const GdiplusStartupInput *input, void *output)) \
+    X(void, GdiplusShutdown, (ULONG_PTR token)) \
+    X(int, GdipCreateFromHDC, (HDC dc, void **graphics)) \
+    X(int, GdipDeleteGraphics, (void *graphics)) \
+    X(int, GdipSetSmoothingMode, (void *graphics, int mode)) \
+    X(int, GdipSetPixelOffsetMode, (void *graphics, int mode)) \
+    X(int, GdipCreatePath, (int fillMode, void **path)) \
+    X(int, GdipDeletePath, (void *path)) \
+    X(int, GdipStartPathFigure, (void *path)) \
+    X(int, GdipClosePathFigure, (void *path)) \
+    X(int, GdipAddPathArc, (void *path, REAL x, REAL y, REAL w, REAL h, REAL start, REAL sweep)) \
+    X(int, GdipAddPathLine, (void *path, REAL x1, REAL y1, REAL x2, REAL y2)) \
+    X(int, GdipAddPathBezier, (void *path, REAL x1, REAL y1, REAL x2, REAL y2, REAL x3, REAL y3, REAL x4, REAL y4)) \
+    X(int, GdipCreateSolidFill, (DWORD argb, void **brush)) \
+    X(int, GdipDeleteBrush, (void *brush)) \
+    X(int, GdipFillPath, (void *graphics, void *brush, void *path)) \
+    X(int, GdipFillEllipse, (void *graphics, void *brush, REAL x, REAL y, REAL w, REAL h)) \
+    X(int, GdipCreatePen1, (DWORD argb, REAL width, int unit, void **pen)) \
+    X(int, GdipDeletePen, (void *pen)) \
+    X(int, GdipSetPenDashStyle, (void *pen, int style)) \
+    X(int, GdipSetPenLineJoin, (void *pen, int join)) \
+    X(int, GdipSetPenStartCap, (void *pen, int cap)) \
+    X(int, GdipSetPenEndCap, (void *pen, int cap)) \
+    X(int, GdipDrawPath, (void *graphics, void *pen, void *path)) \
+
+#define DECLARE(ret, name, args) typedef ret(WINAPI *name##Fn) args; static name##Fn p##name;
+GDIPLUS_FUNCTIONS(DECLARE)
+#undef DECLARE
+#define GdiplusStartup pGdiplusStartup
+#define GdiplusShutdown pGdiplusShutdown
+#define GdipCreateFromHDC pGdipCreateFromHDC
+#define GdipDeleteGraphics pGdipDeleteGraphics
+#define GdipSetSmoothingMode pGdipSetSmoothingMode
+#define GdipSetPixelOffsetMode pGdipSetPixelOffsetMode
+#define GdipCreatePath pGdipCreatePath
+#define GdipDeletePath pGdipDeletePath
+#define GdipStartPathFigure pGdipStartPathFigure
+#define GdipClosePathFigure pGdipClosePathFigure
+#define GdipAddPathArc pGdipAddPathArc
+#define GdipAddPathLine pGdipAddPathLine
+#define GdipAddPathBezier pGdipAddPathBezier
+#define GdipCreateSolidFill pGdipCreateSolidFill
+#define GdipDeleteBrush pGdipDeleteBrush
+#define GdipFillPath pGdipFillPath
+#define GdipFillEllipse pGdipFillEllipse
+#define GdipCreatePen1 pGdipCreatePen1
+#define GdipDeletePen pGdipDeletePen
+#define GdipSetPenDashStyle pGdipSetPenDashStyle
+#define GdipSetPenLineJoin pGdipSetPenLineJoin
+#define GdipSetPenStartCap pGdipSetPenStartCap
+#define GdipSetPenEndCap pGdipSetPenEndCap
+#define GdipDrawPath pGdipDrawPath
 #define SMOOTHING_ANTIALIAS 4
 #define PIXEL_OFFSET_HALF 4
 #define UNIT_PIXEL 2
 #define DASH_DASH 1
 #define JOIN_ROUND 2
 #define CAP_ROUND 2
+
+/* ---------- Windows DLLs that aren't linked in ---------- */
+
+// Windows looks for the DLLs a program is linked to in the program's own
+// folder first. For most system DLLs it doesn't (they're "known DLLs"), but
+// for GDI+, dwmapi and uxtheme it does, so a file with one of those names
+// left next to the .exe (in Downloads, say) would run inside the app. So
+// they aren't linked in: they're loaded by their full path in System32.
+static HMODULE systemDll(const wchar_t *name) {
+    wchar_t path[MAX_PATH];
+    UINT n = GetSystemDirectoryW(path, MAX_PATH);
+    if (n == 0 || n + 1 + wcslen(name) >= MAX_PATH) return NULL;
+    path[n] = L'\\';
+    wcscpy(path + n + 1, name);
+    return LoadLibraryW(path);
+}
+
+typedef HRESULT(WINAPI *DwmSetWindowAttributeFn)(HWND, DWORD, LPCVOID, DWORD);
+typedef HRESULT(WINAPI *SetWindowThemeFn)(HWND, LPCWSTR, LPCWSTR);
+static DwmSetWindowAttributeFn dwmSetWindowAttribute;      // NULL if missing: no dark title bar
+static SetWindowThemeFn setWindowTheme;                    // NULL if missing: light scroll bar
+
+// Returns 0 if GDI+ is missing (it's part of every Windows since XP).
+static int loadSystemDlls(void) {
+    // Anything loaded later by name (by Windows itself too) comes from
+    // System32 only, never from the program's folder or the current one.
+    typedef BOOL(WINAPI * SetDefaultDllDirectoriesFn)(DWORD);
+    SetDefaultDllDirectoriesFn setDirs = (SetDefaultDllDirectoriesFn)(void *)GetProcAddress(
+        GetModuleHandleW(L"kernel32.dll"), "SetDefaultDllDirectories");
+    if (setDirs) setDirs(0x00000800);       // LOAD_LIBRARY_SEARCH_SYSTEM32
+    SetDllDirectoryW(L"");
+
+    HMODULE dwm = systemDll(L"dwmapi.dll"), theme = systemDll(L"uxtheme.dll");
+    if (dwm) dwmSetWindowAttribute = (DwmSetWindowAttributeFn)(void *)GetProcAddress(dwm, "DwmSetWindowAttribute");
+    if (theme) setWindowTheme = (SetWindowThemeFn)(void *)GetProcAddress(theme, "SetWindowTheme");
+    HMODULE gdiplus = systemDll(L"gdiplus.dll");
+    if (!gdiplus) return 0;
+#define LOOK_UP(ret, name, args) \
+    if (!(p##name = (name##Fn)(void *)GetProcAddress(gdiplus, #name))) return 0;
+    GDIPLUS_FUNCTIONS(LOOK_UP)
+#undef LOOK_UP
+    return 1;
+}
 
 /* ---------- colors: Bilge's steel gray, in a light and a dark set ---------- */
 
@@ -928,7 +1002,7 @@ static void jobDone(Job *job) {
         status(BAD, L"Couldn’t open “%ls” (%ls).", in, why(job->error));
         break;
     case YABGU_NOT_A_FILE:
-        status(BAD, L"“%ls” isn’t a file.", in);
+        status(BAD, L"“%ls” isn’t a regular file. If it’s a link, choose the file it points to.", in);
         break;
     case YABGU_OUTPUT_EXISTS:
         status(BAD, L"“%ls” already exists. Move or rename it first.", out);
@@ -1110,8 +1184,8 @@ static void applyTheme(void) {
     app.fieldBrush = CreateSolidBrush(app.c.field);
     // A dark title bar to match (Windows 10 2004 and later; older ones ignore it).
     BOOL dark = app.dark;
-    if (FAILED(DwmSetWindowAttribute(app.window, 20, &dark, sizeof(dark))))
-        DwmSetWindowAttribute(app.window, 19, &dark, sizeof(dark));
+    if (dwmSetWindowAttribute && FAILED(dwmSetWindowAttribute(app.window, 20, &dark, sizeof(dark))))
+        dwmSetWindowAttribute(app.window, 19, &dark, sizeof(dark));
     RedrawWindow(app.window, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
 }
 
@@ -1185,6 +1259,12 @@ static LRESULT CALLBACK buttonProc(HWND button, UINT message, WPARAM w, LPARAM l
     return DefSubclassProc(button, message, w, l);
 }
 
+// Whether a seed or key field is hiding its text. Yabgu's own flag, not the
+// field's password character, which another program could change.
+static int isHidden(HWND edit) {
+    return (edit == app.seed && !app.seedShown) || (edit == app.key && !app.keyShown);
+}
+
 static LRESULT CALLBACK fieldProc(HWND edit, UINT message, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR data) {
     (void)id;
     (void)data;
@@ -1200,9 +1280,10 @@ static LRESULT CALLBACK fieldProc(HWND edit, UINT message, WPARAM w, LPARAM l, U
         return 0;
     case WM_GETTEXT:
     case WM_GETTEXTLENGTH:
+    case EM_GETLINE:
         // Only Yabgu itself reads a hidden seed or key: other programs get
         // nothing (Windows' own password fields do the same; Wine's don't).
-        if (!readingOwnText && SendMessageW(edit, EM_GETPASSWORDCHAR, 0, 0)) {
+        if (!readingOwnText && isHidden(edit)) {
             if (message == WM_GETTEXT && w > 0) ((wchar_t *)l)[0] = 0;
             return 0;
         }
@@ -1443,6 +1524,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR commandLine, i
     (void)commandLine;
     INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
+    if (!loadSystemDlls()) {
+        MessageBoxW(NULL, L"Yabgu couldn’t load GDI+, which is part of Windows.", L"Yabgu", MB_OK | MB_ICONERROR);
+        return 1;
+    }
     GdiplusStartupInput gdiplus = {1, NULL, FALSE, FALSE};
     GdiplusStartup(&app.gdiplus, &gdiplus, NULL);
 

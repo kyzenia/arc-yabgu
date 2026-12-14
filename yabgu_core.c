@@ -85,16 +85,32 @@ static wchar_t *toWide(const char *s) {
     return w;
 }
 
-static FILE *openFile(const char *name, const char *mode) {
-    wchar_t *wName = toWide(name);
-    wchar_t *wMode = toWide(mode);
-    FILE *f = NULL;
-    if (wName && wMode) f = _wfopen(wName, wMode);
-    else errno = EINVAL;
-    free(wName);
-    free(wMode);
+// Opens the file to encrypt or decrypt, but not through a symbolic link or
+// junction: deleting the "original" afterwards would only delete the link
+// and leave the file it points to as it was. (Other reparse points, like
+// OneDrive's online-only files, are real files and open as usual.)
+static FILE *openInput(const char *name, int *isLink) {
+    *isLink = 0;
+    wchar_t *w = toWide(name);
+    if (!w) { errno = EINVAL; return NULL; }
+    WIN32_FIND_DATAW data;
+    HANDLE h = FindFirstFileW(w, &data);
+    if (h != INVALID_HANDLE_VALUE) {
+        FindClose(h);
+        if ((data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+            (data.dwReserved0 == IO_REPARSE_TAG_SYMLINK || data.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT)) {
+            free(w);
+            *isLink = 1;
+            return NULL;
+        }
+    }
+    FILE *f = _wfopen(w, L"rb");
+    free(w);
     return f;
 }
+
+// Windows can't sync a folder by itself; NTFS keeps the new name in its journal.
+#define syncFolderOf(path) ((void)(path))
 
 static int removeFile(const char *name) {
     wchar_t *w = toWide(name);
@@ -129,8 +145,45 @@ static int isRegularFile(FILE *f) {
 #include <unistd.h>
 #include <pthread.h>
 
-#define openFile fopen
 #define removeFile remove
+
+// Opens the file to encrypt or decrypt, but not through a symbolic link:
+// deleting the "original" afterwards would only delete the link and leave
+// the file it points to as it was.
+static FILE *openInput(const char *name, int *isLink) {
+    *isLink = 0;
+    int fd = open(name, O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) {
+        if (errno == ELOOP) *isLink = 1;
+        return NULL;
+    }
+    FILE *f = fdopen(fd, "rb");
+    if (!f) close(fd);
+    return f;
+}
+
+// Saves the new file's name in its folder to the disk, so that after a
+// crash or power cut the new file is there before the original is gone.
+// (Some file systems can't do this; then there's nothing more to do.)
+static void syncFolderOf(const char *path) {
+    const char *slash = strrchr(path, '/');
+    char *dir = NULL;
+    if (!slash) dir = strdup(".");
+    else if (slash == path) dir = strdup("/");
+    else {
+        dir = malloc((size_t)(slash - path) + 1);
+        if (dir) {
+            memcpy(dir, path, (size_t)(slash - path));
+            dir[slash - path] = 0;
+        }
+    }
+    if (!dir) return;
+    int fd = open(dir, O_RDONLY);
+    free(dir);
+    if (fd < 0) return;
+    fsync(fd);
+    close(fd);
+}
 
 // Creates a file that must not exist yet (not even as a link), readable only
 // by you, for reading and writing. See yabgu_crypt_file().
@@ -1152,9 +1205,10 @@ YabguResult yabgu_crypt_file(const char *inPath, const char *outPath, const char
     if (r != YABGU_OK) goto done;
 
     errno = 0;
-    in = openFile(inPath, "rb");
+    int isLink = 0;
+    in = openInput(inPath, &isLink);
     if (!in) {
-        r = failed(YABGU_NO_INPUT, error);
+        r = isLink ? YABGU_NOT_A_FILE : failed(YABGU_NO_INPUT, error);
         goto done;
     }
     if (!isRegularFile(in)) {
@@ -1177,6 +1231,7 @@ YabguResult yabgu_crypt_file(const char *inPath, const char *outPath, const char
         removeFile(outPath);
     } else {
         // The new file is safely on the disk by now, so the original can go.
+        syncFolderOf(outPath);
         errno = 0;
         if (removeFile(inPath) != 0) *deleteError = errno ? errno : EIO;
     }

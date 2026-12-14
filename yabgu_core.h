@@ -22,7 +22,7 @@ typedef enum {
     YABGU_BAD_KEY,         // not 1 to 256 numbers of 1 to 18 digits, separated by single dots
     YABGU_NOT_YABGU,       // decrypting: the file's name doesn't end with ".yabgu"
     YABGU_NO_INPUT,        // couldn't open the file (error says why)
-    YABGU_NOT_A_FILE,      // it's a folder or a device, not a file
+    YABGU_NOT_A_FILE,      // it's a folder, a device or a link, not a file
     YABGU_OUTPUT_EXISTS,   // the new file's name is taken (nothing was changed)
     YABGU_NO_OUTPUT,       // couldn't create the new file (error says why)
     YABGU_READ_FAILED,     // reading the file failed halfway (error says why)

@@ -793,7 +793,7 @@ typedef enum { NOTE, GOOD, BAD } Tone;
         [self say:BAD text:[NSString stringWithFormat:@"Couldn't open “%@” (%@).", in, why]];
         break;
     case YABGU_NOT_A_FILE:
-        [self say:BAD text:[NSString stringWithFormat:@"“%@” isn't a file.", in]];
+        [self say:BAD text:[NSString stringWithFormat:@"“%@” isn't a regular file. If it's a link, choose the file it points to.", in]];
         break;
     case YABGU_OUTPUT_EXISTS:
         [self say:BAD text:[NSString stringWithFormat:@"“%@” already exists. Move or rename it first.", out]];

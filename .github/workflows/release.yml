@@ -90,13 +90,13 @@ jobs:
       - name: Build
         run: CC=x86_64-w64-mingw32-gcc OUT=yabgu-windows-x86_64.exe sh build.sh
 
-      - name: Check that it needs only Windows' own DLLs
+      - name: Check that it links only Windows' own known DLLs
         run: |
           dlls=$(x86_64-w64-mingw32-objdump -p yabgu-windows-x86_64.exe | sed -n 's/^[[:space:]]*DLL Name: //p')
           echo "$dlls"
-          other=$(echo "$dlls" | grep -viE '^(advapi32|comctl32|comdlg32|dwmapi|gdi32|gdiplus|kernel32|msvcrt|shell32|shlwapi|user32|uxtheme)\.dll$' || true)
+          other=$(echo "$dlls" | grep -viE '^(advapi32|comctl32|comdlg32|gdi32|kernel32|msvcrt|shell32|shlwapi|user32)\.dll$' || true)
           if [ -n "$other" ]; then
-            echo "::error::yabgu-windows-x86_64.exe needs DLLs that don't come with Windows: $other"
+            echo "::error::yabgu-windows-x86_64.exe links DLLs that Windows may look for next to the .exe first (load them from System32 at run time instead): $other"
             exit 1
           fi
 
